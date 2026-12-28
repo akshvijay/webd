@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Menu, X } from 'lucide-react';
 import { SearchModal } from './components/layout/SearchModal';
 import { Sidebar } from './components/layout/Sidebar';
@@ -24,7 +24,6 @@ import type {
 } from './types/medical';
 import {
   createEmptyVaultData,
-  loadVaultData,
   resetToDemoData,
   saveVaultData,
 } from './utils/storage';
@@ -49,8 +48,17 @@ function upsertById<T extends { id: string }>(items: T[], next: T): T[] {
     : [next, ...items];
 }
 
-export function App() {
-  const [vault, setVault] = useState<MedicalVaultData>(() => loadVaultData());
+interface AppProps {
+  initialVault: MedicalVaultData;
+  onLogout: () => Promise<void>;
+}
+
+export function App({ initialVault, onLogout }: AppProps) {
+  const [vault, setVault] = useState<MedicalVaultData>(initialVault);
+  const latestVault = useRef(initialVault); // shown on screen
+  const savedVault = useRef(initialVault); // last version in the database
+  const saveBatch = useRef(0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [activeSection, setActiveSection] = useState<RecordSection>('story');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -85,18 +93,24 @@ export function App() {
 
   const commitVault = useCallback(
     (updater: (prev: MedicalVaultData) => MedicalVaultData, successMessage?: string) => {
-      setVault((prev) => {
-        const next = updater(prev);
-        const result = saveVaultData(next);
-        if (!result.ok) {
-          notify(
-            result.error ?? 'Failed to save changes to local browser storage.',
-            'error'
-          );
-          return prev;
+      // Show the change at once, then save it. Saves run one after another.
+      const next = updater(latestVault.current);
+      latestVault.current = next;
+      setVault(next);
+      const batch = saveBatch.current;
+      saveQueue.current = saveQueue.current.then(async () => {
+        if (batch !== saveBatch.current) return; // built on a change that failed
+        const result = await saveVaultData(next);
+        if (result.ok) {
+          savedVault.current = next;
+          if (successMessage) notify(successMessage, 'success');
+          return;
         }
-        if (successMessage) notify(successMessage, 'success');
-        return next;
+        // Go back to the last version that the database accepted.
+        saveBatch.current += 1;
+        latestVault.current = savedVault.current;
+        setVault(savedVault.current);
+        notify(result.error ?? 'Failed to save changes.', 'error');
       });
     },
     [notify]
@@ -219,13 +233,7 @@ export function App() {
         allergies: parsed.allergies,
         appointments: parsed.appointments,
       };
-      const saved = saveVaultData(imported);
-      if (!saved.ok) {
-        notify(saved.error ?? 'Backup file exceeds browser storage limits.', 'error');
-        return;
-      }
-      setVault(imported);
-      notify('Health archive restored from backup.');
+      commitVault(() => imported, 'Health archive restored from backup.');
     } catch {
       notify('Could not read JSON backup file.', 'error');
     }
@@ -238,6 +246,9 @@ export function App() {
         onSelectSection={setActiveSection}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        onLogout={() => {
+          onLogout().catch((err: Error) => notify(err.message, 'error'));
+        }}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -354,9 +365,8 @@ export function App() {
         confirmLabel="Restore sample"
         tone="primary"
         onConfirm={() => {
-          setVault(resetToDemoData());
+          commitVault(() => resetToDemoData(), 'Sample health archive restored.');
           setConfirmResetOpen(false);
-          notify('Sample health archive restored.');
         }}
         onCancel={() => setConfirmResetOpen(false)}
       />
@@ -364,13 +374,12 @@ export function App() {
       <ConfirmDialog
         open={confirmClearOpen}
         title="Clear All Records"
-        description="Delete all medical reports, prescriptions, allergies, and doctor visits from this browser? Your personal details will be preserved."
+        description="Delete all medical reports, prescriptions, allergies, and doctor visits from your account? Your personal details will be preserved."
         confirmLabel="Clear records"
         tone="danger"
         onConfirm={() => {
-          setVault((prev) => createEmptyVaultData(prev.profile));
+          commitVault((prev) => createEmptyVaultData(prev.profile), 'All archive records cleared.');
           setConfirmClearOpen(false);
-          notify('All archive records cleared.');
         }}
         onCancel={() => setConfirmClearOpen(false)}
       />

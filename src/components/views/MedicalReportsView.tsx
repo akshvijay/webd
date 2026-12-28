@@ -142,7 +142,7 @@ export function MedicalReportsView({
 
     if (file.size > MAX_ATTACHMENT_BYTES) {
       setUploadError(
-        `File is ${formatFileSize(file.size)}. Please choose a file under 1.5 MB so it fits safely in browser storage.`
+        `File is ${formatFileSize(file.size)}. Please choose a file under 1.5 MB.`
       );
       return;
     }
@@ -697,7 +697,7 @@ export function MedicalReportsView({
                   Attachment (PDF or Image, max 1.5 MB)
                 </h4>
                 <p className="text-[11px] text-[#667067]">
-                  Stored locally in your browser so you can preview or download anytime.
+                  Saved with this report so you can preview or download it anytime.
                 </p>
               </div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFDCD1] bg-[#FDFCF9] px-3 py-2 text-xs font-semibold text-[#1C241E] transition hover:bg-[#F3F1EA]">

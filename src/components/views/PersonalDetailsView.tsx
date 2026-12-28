@@ -259,7 +259,7 @@ export function PersonalDetailsView({
               Archive portability &amp; storage
             </h2>
             <p className="text-xs text-[#667067]">
-              All records stay privately in this browser. Export a JSON copy anytime for safekeeping.
+              All records are saved to your account. Export a JSON copy anytime for safekeeping.
             </p>
           </div>
         </div>

@@ -4,6 +4,7 @@ import {
   FolderOpen,
   Heart,
   Lock,
+  LogOut,
   Pill,
   User,
   X,
@@ -15,6 +16,7 @@ interface SidebarProps {
   onSelectSection: (section: RecordSection) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onLogout: () => void;
 }
 
 export function Sidebar({
@@ -22,6 +24,7 @@ export function Sidebar({
   onSelectSection,
   mobileOpen,
   onCloseMobile,
+  onLogout,
 }: SidebarProps) {
   const spaceNav: Array<{
     id: RecordSection;
@@ -134,6 +137,14 @@ export function Sidebar({
                 }`}
               />
               <span>Personal details</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="mt-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-[#39423A] transition hover:bg-[#F3F1EA] hover:text-[#1C241E]"
+            >
+              <LogOut className="h-4 w-4 shrink-0 text-[#5C665D]" />
+              <span>Log out</span>
             </button>
           </div>
         </nav>
